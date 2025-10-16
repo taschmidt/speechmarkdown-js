@@ -45,11 +45,62 @@ export class TagsObject {
   }
 
   public voiceTag(tag: string, value: string) {
-    const name = this.base.sentenceCase(value || 'device');
+    const rawName = (value || '').trim();
+    const normalizedName = rawName.toLowerCase();
+    const defaultName = rawName || 'device';
+    const sentenceCaseName = this.base.sentenceCase(
+      normalizedName || defaultName,
+    );
 
-    const handled =
-      this.voiceTagNamed(this.base.options && this.base.options.voices, name) ||
-      this.voiceTagNamed(this.base.validVoices, name);
+    const optionCandidates = [rawName];
+
+    if (normalizedName && normalizedName !== rawName) {
+      optionCandidates.push(normalizedName);
+    }
+
+    if (sentenceCaseName && !optionCandidates.includes(sentenceCaseName)) {
+      optionCandidates.push(sentenceCaseName);
+    }
+
+    for (const candidate of optionCandidates) {
+      if (
+        candidate &&
+        this.voiceTagNamed(
+          this.base.options && this.base.options.voices,
+          candidate,
+        )
+      ) {
+        return;
+      }
+    }
+
+    const validCandidates = [];
+
+    if (normalizedName) {
+      validCandidates.push(normalizedName);
+    }
+
+    if (rawName && rawName !== normalizedName) {
+      validCandidates.push(rawName);
+    }
+
+    if (sentenceCaseName && !validCandidates.includes(sentenceCaseName)) {
+      validCandidates.push(sentenceCaseName);
+    }
+
+    for (const candidate of validCandidates) {
+      if (this.voiceTagNamed(this.base.validVoices, candidate)) {
+        return;
+      }
+    }
+
+    const fallback = this.base.getVoiceTagFallback(
+      sentenceCaseName || defaultName,
+    );
+
+    if (fallback) {
+      this.tag('voice', fallback);
+    }
   }
 }
 
@@ -66,14 +117,13 @@ export abstract class SsmlFormatterBase extends FormatterBase {
     "'": '&apos;',
   };
 
-  public static readonly XML_UNESCAPE_MAPPING: Dictionary<
-    string
-  > = (function swapJSON(dictionary: Dictionary<string>) {
-    return Object.keys(dictionary).reduce((acc: any, key: string) => {
-      acc[dictionary[key]] = key;
-      return acc;
-    }, {});
-  })(SsmlFormatterBase.XML_ESCAPE_MAPPING);
+  public static readonly XML_UNESCAPE_MAPPING: Dictionary<string> =
+    (function swapJSON(dictionary: Dictionary<string>) {
+      return Object.keys(dictionary).reduce((acc: any, key: string) => {
+        acc[dictionary[key]] = key;
+        return acc;
+      }, {});
+    })(SsmlFormatterBase.XML_ESCAPE_MAPPING);
 
   protected constructor(public options: SpeechOptions) {
     super(options);
@@ -185,6 +235,80 @@ export abstract class SsmlFormatterBase extends FormatterBase {
     }
 
     return lines;
+  }
+
+  protected applyTagsObject(tmo: TagsObject, lines: string[]): string[] {
+    const tagsSortedDesc = Object.keys(tmo.tags).sort(
+      (a: any, b: any) => tmo.tags[b].sortId - tmo.tags[a].sortId,
+    );
+
+    let inner = tmo.text;
+
+    for (const tag of tagsSortedDesc) {
+      const attrs = tmo.tags[tag].attrs;
+      inner = this.getTagWithAttrs(inner, tag, attrs);
+    }
+
+    lines.push(inner);
+    return lines;
+  }
+
+  protected extractParenthesizedText(node: any): string {
+    if (!node || typeof node.allText !== 'string' || node.allText.length < 2) {
+      return '';
+    }
+
+    const content = node.allText.substring(1, node.allText.length - 1);
+    return content.trim();
+  }
+
+  protected getShortIpaObject(ast: any, fallbackText?: string): TagsObject {
+    const tmo = new TagsObject(this);
+    const textNode = ast.children?.find(
+      (child: any) =>
+        child &&
+        (child.name === 'parenthesized' || child.name === 'plainTextModifier'),
+    );
+    const extractedText =
+      textNode && textNode.name === 'parenthesized'
+        ? this.extractParenthesizedText(textNode)
+        : textNode?.allText || '';
+    tmo.text = extractedText || fallbackText || '';
+
+    const phonemeNode = ast.children?.find(
+      (child: any) => child && child.name === 'shortIpaValue',
+    );
+    const phoneme = phonemeNode ? phonemeNode.allText : '';
+
+    if (phoneme) {
+      tmo.tag('phoneme', { alphabet: 'ipa', ph: phoneme });
+    }
+
+    return tmo;
+  }
+
+  protected getShortSubObject(ast: any): TagsObject {
+    const tmo = new TagsObject(this);
+    const textNode = ast.children?.find(
+      (child: any) =>
+        child &&
+        (child.name === 'parenthesized' || child.name === 'plainTextModifier'),
+    );
+    tmo.text =
+      textNode && textNode.name === 'parenthesized'
+        ? this.extractParenthesizedText(textNode)
+        : textNode?.allText || '';
+
+    const aliasNode = ast.children?.find(
+      (child: any) => child && child.name === 'shortSubValue',
+    );
+    const alias = aliasNode ? aliasNode.allText.trim() : '';
+
+    if (alias) {
+      tmo.tag('sub', { alias });
+    }
+
+    return tmo;
   }
 
   protected addSpeakTag(
@@ -316,6 +440,10 @@ export abstract class SsmlFormatterBase extends FormatterBase {
     // console.log([unescaped, reversed, escaped].join('\n'));
 
     return escaped;
+  }
+
+  public getVoiceTagFallback(name: string): Record<string, string> | null {
+    return null;
   }
 
   protected abstract formatFromAst(ast: any, lines: string[]): string[];

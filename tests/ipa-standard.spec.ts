@@ -99,6 +99,18 @@ describe('ipa-standard', () => {
     expect(ssml).toBe(expected);
   });
 
+  test('converts to ElevenLabs prompt markup', () => {
+    const options = {
+      platform: 'elevenlabs',
+    };
+    const prompt = speech.toSSML(markdown, options);
+
+    const expected =
+      'I say, <phoneme alphabet="ipa" ph="\'pi.kæn">pecan</phoneme>.';
+
+    expect(prompt).toBe(expected);
+  });
+
   test('converts to Plain Text', () => {
     const options = {};
     const text = speech.toText(markdown, options);

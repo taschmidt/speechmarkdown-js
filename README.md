@@ -11,11 +11,18 @@ Supported platforms:
 - amazon-alexa
 - amazon-polly
 - amazon-polly-neural
+- apple-avspeechsynthesizer
 - google-assistant
+- ibm-watson
 - microsoft-azure
+- microsoft-sapi
+- w3c
 - samsung-bixby
+- elevenlabs
 
 Find the architecture [here](./docs/architecture.md)
+
+Platform-specific SSML notes are tracked in [`docs/platforms`](./docs/platforms/README.md). Use `npm run docs:update-voices` to refresh the auto-generated voice maps in `src/formatters/data` when vendor credentials are available.
 
 ## Quick start
 
@@ -126,9 +133,14 @@ Available options are:
   - "amazon-alexa"
   - "amazon-polly"
   - "amazon-polly-neural"
+  - "apple-avspeechsynthesizer"
   - "google-assistant"
+  - "ibm-watson"
   - "microsoft-azure"
+  - "microsoft-sapi"
+  - "w3c"
   - "samsung-bixby"
+  - "elevenlabs"
 
 - `includeFormatterComment` (boolean) - Adds an XML comment to the SSML output indicating the formatter used. Default is `false`.
 
@@ -179,8 +191,14 @@ The biggest place we need help right now is with the completion of the grammar a
 - [x] emphasis - moderate
 - [x] emphasis - none
 - [x] emphasis - reduced
-- [ ] ipa
-- [ ] sub
+- [x] ipa
+- [x] sub
+
+Short-form examples:
+
+- `(pecan)/'pi.kæn/` → `<phoneme alphabet="ipa" ph="'pi.kæn">pecan</phoneme>`
+- `(Al){aluminum}` → `<sub alias="aluminum">Al</sub>`
+- `/ˈdeɪtə/` → `<phoneme alphabet="ipa" ph="ˈdeɪtə">ipa</phoneme>`
 
 #### Standard Format
 

@@ -12,7 +12,7 @@ jobs:
 
     strategy:
       matrix:
-        node-version: [14.x, 16.x, 18.x]
+        node-version: [22.x, 24.x]
 
     steps:
       - uses: actions/checkout@v3
@@ -26,10 +26,13 @@ jobs:
         run: npm install
 
       - name: Check formatting
-        run: node_modules/.bin/prettier --check  $(find src -type f)
+        run: npm run format:check
 
       - name: Check lint
         run: npm run lint
 
       - name: Test
         run: npm test
+
+      - name: Build
+        run: npm run build

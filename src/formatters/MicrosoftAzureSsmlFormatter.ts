@@ -1,7 +1,10 @@
 import { SpeechOptions } from '../SpeechOptions';
+import { MICROSOFT_AZURE_TTS_VOICES } from './data/microsoftAzureVoices';
 import { SsmlFormatterBase, TagsObject } from './SsmlFormatterBase';
 
 export class MicrosoftAzureSsmlFormatter extends SsmlFormatterBase {
+  public validVoices: Record<string, any> = MICROSOFT_AZURE_TTS_VOICES;
+
   constructor(public options: SpeechOptions) {
     super(options);
 
@@ -230,22 +233,19 @@ export class MicrosoftAzureSsmlFormatter extends SsmlFormatterBase {
 
       case 'textModifier': {
         const tmo = this.getTextModifierObject(ast);
-
-        const tagsSortedDesc = Object.keys(tmo.tags).sort((a: any, b: any) => {
-          return tmo.tags[b].sortId - tmo.tags[a].sortId;
-        });
-
-        let inner = tmo.text;
-
-        for (let index = 0; index < tagsSortedDesc.length; index++) {
-          const tag = tagsSortedDesc[index];
-          const attrs = tmo.tags[tag].attrs;
-
-          inner = this.getTagWithAttrs(inner, tag, attrs);
-        }
-        lines.push(inner);
-
-        return lines;
+        return this.applyTagsObject(tmo, lines);
+      }
+      case 'shortIpa': {
+        const tmo = this.getShortIpaObject(ast);
+        return this.applyTagsObject(tmo, lines);
+      }
+      case 'bareIpa': {
+        const tmo = this.getShortIpaObject(ast, 'ipa');
+        return this.applyTagsObject(tmo, lines);
+      }
+      case 'shortSub': {
+        const tmo = this.getShortSubObject(ast);
+        return this.applyTagsObject(tmo, lines);
       }
 
       case 'audio': {
